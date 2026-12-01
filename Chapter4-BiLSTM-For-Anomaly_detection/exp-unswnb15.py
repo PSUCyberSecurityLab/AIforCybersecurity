@@ -5,6 +5,7 @@ import gc
 import gzip
 import json
 import os
+import sys
 import matplotlib
 import numpy
 
@@ -121,6 +122,9 @@ def AnomalyDetection(args):
             print(e)
             continue
     bar.finish()
+    if trainset.getStats()['n_seq'] == 0:
+        sys.exit('Error: no training flows could be read from ' + args.input +
+                 '; check that data/unswnb15/process.sh finished')
     # build universal codebook
     codebook = Codebook(trainset.types)
     trainset.codebook = codebook
@@ -222,7 +226,8 @@ def AnomalyReport(args):
     embeds = json.loads(fin.readline())
     fin.close()
     testNormals, testAbnormals = metadata['test-normal'], metadata['test-abnormal']
-    # if metadata['model'] in ['deeplog']: from models.deeplog import Model as model
+    if metadata['model'] in ['deeplog']:
+        model = Deeplog
     if metadata['model'] in ['autoencoder', 'dablog']:
         model = Dablog
     # parse each line
