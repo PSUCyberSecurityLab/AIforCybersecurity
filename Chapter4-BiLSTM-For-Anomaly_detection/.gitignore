@@ -5,3 +5,7 @@ utils/__pycache__
 datasets/
 out/
 setup.txt
+__pycache__
+reports/
+report_dablog
+__pycache__/key.cpython-314.pyc
