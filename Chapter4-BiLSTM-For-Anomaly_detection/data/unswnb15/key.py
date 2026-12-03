@@ -85,10 +85,6 @@ def getKeyFromLine(line, keyset=0, divisor=100):
         [proto, state, service, is_ftp_login],  # 182 keys
     ]
     keystr = ','.join([line[k] for k in keys[keyset]])
-    print('sbyte:', line[sbytes], ', dbytes:', line[dbytes], end=' , ')
-    print('spkts:', line[spkts], ', dpkts:', line[dpkts], end=' , ')
-    print('smeansz:', line[smeansz], ', dmeansz:', line[dmeansz])
-    print('sum/' + str(divisor) + ':', str(pktsum))
     return keystr
 
 

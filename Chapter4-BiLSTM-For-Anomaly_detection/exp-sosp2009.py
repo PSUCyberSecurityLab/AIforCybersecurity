@@ -227,6 +227,9 @@ def SequentialAnomalyDetection(args):
         bar.finish()
     testset.codebook = codebook
     print('Testset Stats \n' + json.dumps(testset.getStats(), indent=4))
+    if testset.getStats()['n_seq'] == 0:
+        sys.exit('Error: no test blocks could be read from ' + args.input +
+                 '; check that split finished and every labeled block has a .log file')
     n_miss, misses = model.test(testset)
     codebook = testset.codebook
     print('Prototype Misses:', n_miss)
@@ -928,35 +931,50 @@ def SplitByBlock(args):
     :function: Split json.log (output of 'parse') into one <block_id>.log file per HDFS block
     :param args: args.input is the json.log file, args.output is the destination directory
     """
+    import shutil
+    import zlib
     os.makedirs(args.output, exist_ok=True)
     if any(name.endswith('.log') for name in os.listdir(args.output)):
-        sys.exit('Error: ' + args.output + ' already contains .log files; remove them first (split appends)')
+        sys.exit('Error: ' + args.output + ' already contains .log files; remove them first')
+    # pass 1: hash every line into a few shard files, so pass 2 can write each block file exactly once
+    # (appending to ~575k files repeatedly is very slow, especially on Windows)
+    n_shards = 256
+    sharddir = os.path.join(args.output, '_shards')
+    shutil.rmtree(sharddir, ignore_errors=True)
+    os.makedirs(sharddir)
+    shards = [open(os.path.join(sharddir, str(i)), 'w') for i in range(0, n_shards)]
     # a line may mention several blocks (e.g., NameSystem.delete), so collect every block id in the raw line
     blkre = re.compile(r'blk_-?\d+')
-    buffers, buffered, skipped, blocks = {}, 0, 0, set()
-
-    def flush():
-        for block, lines in buffers.items():
-            with open(os.path.join(args.output, block + '.log'), 'a') as fout:
-                fout.writelines(lines)
-        buffers.clear()
-
+    skipped = 0
     for count, line in enumerate(open(args.input, 'r'), 1):
         obj = json.loads(line)
         if 'task' not in obj['event']:  # unhandled event; readSequence requires a task
             skipped += 1
             continue
         for block in set(blkre.findall(obj['raw'])):
-            buffers.setdefault(block, []).append(line)
-            blocks.add(block)
-            buffered += 1
-        if buffered >= 1000000:
-            flush()
-            buffered = 0
+            shards[zlib.crc32(block.encode()) % n_shards].write(block + '\t' + line)
         if count % 1000000 == 0:
-            print(count, 'lines,', len(blocks), 'blocks')
-    flush()
-    print('Wrote', len(blocks), 'block files to', args.output, '(skipped', skipped, 'unhandled events)')
+            print('Pass 1/2:', count, 'lines')
+    for shard in shards:
+        shard.close()
+    # pass 2: group each shard in memory and write its block files
+    n_blocks = 0
+    bar = util.ProgressBar('Pass 2/2: Write Block Files', n_shards)
+    for i in range(0, n_shards):
+        bar.update(i)
+        buffers = {}
+        shardpath = os.path.join(sharddir, str(i))
+        for line in open(shardpath, 'r'):
+            block, line = line.split('\t', 1)
+            buffers.setdefault(block, []).append(line)
+        for block, lines in buffers.items():
+            with open(os.path.join(args.output, block + '.log'), 'w') as fout:
+                fout.writelines(lines)
+        n_blocks += len(buffers)
+        os.remove(shardpath)
+    bar.finish()
+    shutil.rmtree(sharddir, ignore_errors=True)
+    print('Wrote', n_blocks, 'block files to', args.output, '(skipped', skipped, 'unhandled events)')
 
 
 if __name__ == '__main__':
