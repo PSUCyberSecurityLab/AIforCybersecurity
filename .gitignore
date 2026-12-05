@@ -1,2 +1,18 @@
 .kiro
 .vscode
+.idea/
+
+# Python build / cache files
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Chapter 6: pipeline artifacts (binaries, extracted CFGs, images, sequences,
+# model checkpoints). The training results are kept in results/ and logs/.
+Chapter6-Malware-Classification/data/
+Chapter6-Malware-Classification/models/
