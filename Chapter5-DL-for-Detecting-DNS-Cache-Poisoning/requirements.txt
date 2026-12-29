@@ -1,0 +1,10 @@
+# Chapter 5: detecting DNS cache poisoning with deep learning
+# Install with: pip install -r requirements.txt
+# pyshark also needs tshark (Wireshark) installed on the system.
+numpy
+pyshark
+tqdm
+tensorflow>=2.4,<2.16    # .h5 models in model/ are Keras 2 format
+tensorflow_addons        # F1Score metric in load-model.py; end-of-life, pairs with TF < 2.16
+scikit-learn
+iteration_utilities
